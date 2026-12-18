@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>1/f ゆらぎ・西日の陽だまり</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            background-color: #f4ead8;
+            scroll-behavior: smooth;
+        }
+
+        body {
+            width: 100%;
+            min-height: 165vh;
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background-color: #f4ead8;
+            font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+            color: #4f463c;
+        }
+
+        .stage-fixed {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100lvh;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .sunlight-bg {
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 72% 66% at 48% 48%, #fbf5e8 0%, #f5ead6 58%, #e6d7be 100%);
+            z-index: 0;
+        }
+
+        canvas#glCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+
+        .scroll-container {
+            position: relative;
+            z-index: 5;
+            width: 100%;
+        }
+
+        .hero-spacer {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: max(18px, env(safe-area-inset-bottom, 18px));
+        }
+
+        .scroll-hint {
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            color: rgba(92, 80, 66, 0.65);
+            background: rgba(255, 251, 244, 0.55);
+            padding: 5px 14px;
+            border-radius: 999px;
+            transition: opacity 0.3s ease;
+        }
+
+        .scroll-hint.faded {
+            opacity: 0;
+        }
+
+        .top-actions {
+            position: fixed;
+            top: max(14px, env(safe-area-inset-top, 14px));
+            right: max(16px, env(safe-area-inset-right, 16px));
+            z-index: 12;
+            display: flex;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(58, 61, 66, 0.72);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+            transition: background 0.2s ease, transform 0.1s ease;
+        }
+
+        .icon-btn:active {
+            transform: scale(0.94);
+        }
+
+        .icon-btn.active {
+            background: rgba(133, 106, 71, 0.88);
+        }
+
+        .controls-section {
+            width: 100%;
+            padding: 20px 16px 80px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .controls-wrapper {
+            width: min(92vw, 520px);
+            background: rgba(255, 251, 244, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(175, 150, 118, 0.35);
+            border-radius: 18px;
+            padding: 18px 22px;
+            box-shadow: 0 10px 30px rgba(85, 68, 45, 0.12);
+        }
+
+        .controls-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .control-row {
+            display: grid;
+            grid-template-columns: 86px 1fr 54px;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .control-label {
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.03em;
+            color: #594c3d;
+        }
+
+        .control-value {
+            font-size: 12px;
+            text-align: right;
+            color: #7a6955;
+            font-variant-numeric: tabular-nums;
+        }
+
+        @media (orientation: landscape) and (max-height: 520px) {
+            .controls-wrapper {
+                width: min(92vw, 680px);
+                padding: 14px 20px;
+            }
+
+            .controls-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 12px 24px;
+            }
+
+            .control-row {
+                grid-template-columns: 76px 1fr 48px;
+                gap: 8px;
+            }
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: rgba(150, 126, 98, 0.25);
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #856a47;
+            border: 2px solid #fffbf2;
+            box-shadow: 0 2px 6px rgba(65, 48, 28, 0.25);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #856a47;
+            border: 2px solid #fffbf2;
+            box-shadow: 0 2px 6px rgba(65, 48, 28, 0.25);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="stage-fixed" id="stageFixed">
+        <div class="sunlight-bg"></div>
+        <canvas id="glCanvas"></canvas>
+    </div>
+
+    <div class="top-actions">
+        <button class="icon-btn" id="soundBtn" aria-label="環境音のオン・オフ" title="風と葉の音をオン・オフ">
+            <!-- ミュートアイコン -->
+            <svg id="soundOffIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+            <!-- サウンドオンアイコン -->
+            <svg id="soundOnIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+        </button>
+
+        <button class="icon-btn" id="pauseBtn" aria-label="一時停止・再生" title="一時停止・再生">
+            <svg id="pauseIcon" width="13" height="13" viewBox="0 0 14 14" fill="currentColor">
+                <rect x="2" y="1" width="3.5" height="12" rx="1" />
+                <rect x="8.5" y="1" width="3.5" height="12" rx="1" />
+            </svg>
+            <svg id="playIcon" width="13" height="13" viewBox="0 0 14 14" fill="currentColor"
+                style="display:none; margin-left:2px;">
+                <polygon points="2,1 13,7 2,13" />
+            </svg>
+        </button>
+    </div>
+
+    <div class="scroll-container">
+        <div class="hero-spacer">
+            <div class="scroll-hint" id="scrollHint">下にスクロールで調整（右上ボタンで環境音）</div>
+        </div>
+
+        <div class="controls-section">
+            <div class="controls-wrapper" id="controlsPanel">
+                <div class="controls-grid">
+                    <div class="control-row">
+                        <label class="control-label" for="marginSlider">余白</label>
+                        <input type="range" id="marginSlider" min="0" max="100" value="35" />
+                        <span class="control-value" id="marginVal">35%</span>
+                    </div>
+                    <div class="control-row">
+                        <label class="control-label" for="densitySlider">枝葉の密度</label>
+                        <input type="range" id="densitySlider" min="10" max="100" value="75" />
+                        <span class="control-value" id="densityVal">75%</span>
+                    </div>
+                    <div class="control-row">
+                        <label class="control-label" for="blurSlider">ボケ具合</label>
+                        <input type="range" id="blurSlider" min="0" max="2" step="0.1" value="0.6" />
+                        <span class="control-value" id="blurVal">0.6px</span>
+                    </div>
+                    <div class="control-row">
+                        <label class="control-label" for="windSlider">揺れの強さ</label>
+                        <input type="range" id="windSlider" min="0" max="100" value="25" />
+                        <span class="control-value" id="windVal">そよ風</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const stageFixed = document.getElementById("stageFixed");
+        const glCanvas = document.getElementById("glCanvas");
+        const gl = glCanvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true })
+            || glCanvas.getContext("experimental-webgl", { alpha: true, premultipliedAlpha: true });
+
+        // 3層（近景・中景・遠景）を描画する2Dオフスクリーンキャンバス
+        const offCanvases = [
+            document.createElement("canvas"),
+            document.createElement("canvas"),
+            document.createElement("canvas")
+        ];
+        const offCtxs = offCanvases.map(c => c.getContext("2d"));
+
+        const marginSlider = document.getElementById("marginSlider");
+        const densitySlider = document.getElementById("densitySlider");
+        const blurSlider = document.getElementById("blurSlider");
+        const windSlider = document.getElementById("windSlider");
+
+        const marginVal = document.getElementById("marginVal");
+        const densityVal = document.getElementById("densityVal");
+        const blurVal = document.getElementById("blurVal");
+        const windVal = document.getElementById("windVal");
+
+        const scrollHint = document.getElementById("scrollHint");
+        const pauseBtn = document.getElementById("pauseBtn");
+        const pauseIcon = document.getElementById("pauseIcon");
+        const playIcon = document.getElementById("playIcon");
+
+        const soundBtn = document.getElementById("soundBtn");
+        const soundOnIcon = document.getElementById("soundOnIcon");
+        const soundOffIcon = document.getElementById("soundOffIcon");
+
+        window.addEventListener("scroll", () => {
+            if (window.scrollY > 15) {
+                scrollHint.classList.add("faded");
+            } else {
+                scrollHint.classList.remove("faded");
+            }
+        }, { passive: true });
+
+        let isPaused = false;
+        pauseBtn.addEventListener("click", () => {
+            isPaused = !isPaused;
+            pauseIcon.style.display = isPaused ? "none" : "block";
+            playIcon.style.display = isPaused ? "block" : "none";
+            if (windAudio.isPlaying) {
+                windAudio.setMasterMute(isPaused);
+            }
+        });
+
+        // --- Web Audio API による風と葉ずれのリアルタイム環境音エンジン ---
+        class WindLeafAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.isPlaying = false;
+                this.masterGain = null;
+                this.windFilter = null;
+                this.windGain = null;
+                this.leafBandpass = null;
+                this.leafHighpass = null;
+                this.leafGain = null;
+            }
+
+            init() {
+                if (this.ctx) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+
+                // 4秒分の自然なピンクノイズバッファを生成（ループ継ぎ目なし）
+                const sampleRate = this.ctx.sampleRate;
+                const bufferSize = sampleRate * 4;
+                const noiseBuffer = this.ctx.createBuffer(1, bufferSize, sampleRate);
+                const output = noiseBuffer.getChannelData(0);
+
+                let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    b0 = 0.99886 * b0 + white * 0.0555179;
+                    b1 = 0.99332 * b1 + white * 0.0750759;
+                    b2 = 0.96900 * b2 + white * 0.1538520;
+                    b3 = 0.86650 * b3 + white * 0.3104856;
+                    b4 = 0.55000 * b4 + white * 0.5329522;
+                    b5 = -0.7616 * b5 - white * 0.0168980;
+                    output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+                    b6 = white * 0.115926;
+                }
+
+                // ノイズ音源ノード
+                const windSource = this.ctx.createBufferSource();
+                windSource.buffer = noiseBuffer;
+                windSource.loop = true;
+
+                const leafSource = this.ctx.createBufferSource();
+                leafSource.buffer = noiseBuffer;
+                leafSource.loop = true;
+                // 位相をずらしてコーラス感を防ぐ
+                leafSource.playbackRate.value = 1.03;
+
+                // 1. 風の低い唸り・空気の流れ系統
+                this.windFilter = this.ctx.createBiquadFilter();
+                this.windFilter.type = "lowpass";
+                this.windFilter.frequency.value = 160;
+                this.windFilter.Q.value = 1.4;
+
+                this.windGain = this.ctx.createGain();
+                this.windGain.gain.value = 0;
+
+                windSource.connect(this.windFilter);
+                this.windFilter.connect(this.windGain);
+
+                // 2. 葉っぱが擦れ合うサワサワ音系統
+                this.leafHighpass = this.ctx.createBiquadFilter();
+                this.leafHighpass.type = "highpass";
+                this.leafHighpass.frequency.value = 1800;
+
+                this.leafBandpass = this.ctx.createBiquadFilter();
+                this.leafBandpass.type = "bandpass";
+                this.leafBandpass.frequency.value = 3400;
+                this.leafBandpass.Q.value = 1.1;
+
+                this.leafGain = this.ctx.createGain();
+                this.leafGain.gain.value = 0;
+
+                leafSource.connect(this.leafHighpass);
+                this.leafHighpass.connect(this.leafBandpass);
+                this.leafBandpass.connect(this.leafGain);
+
+                // マスター出力
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = 0;
+
+                this.windGain.connect(this.masterGain);
+                this.leafGain.connect(this.masterGain);
+                this.masterGain.connect(this.ctx.destination);
+
+                windSource.start();
+                leafSource.start();
+            }
+
+            toggle() {
+                this.init();
+                if (this.ctx.state === "suspended") {
+                    this.ctx.resume();
+                }
+                this.isPlaying = !this.isPlaying;
+                const now = this.ctx.currentTime;
+                const target = (this.isPlaying && !isPaused) ? 1.0 : 0.0;
+                this.masterGain.gain.setTargetAtTime(target, now, 0.25);
+                return this.isPlaying;
+            }
+
+            setMasterMute(mute) {
+                if (!this.ctx || !this.masterGain) return;
+                const now = this.ctx.currentTime;
+                this.masterGain.gain.setTargetAtTime(mute ? 0.0 : 1.0, now, 0.2);
+            }
+
+            // 毎フレームの風速・突風・枝葉の揺れ量・枝葉密度に連動して音を変化
+            update(windNorm, gust, leafFlutterEnergy, density) {
+                if (!this.ctx || !this.isPlaying || isPaused) return;
+                const now = this.ctx.currentTime;
+
+                if (windNorm <= 0.005) {
+                    this.windGain.gain.setTargetAtTime(0, now, 0.15);
+                    this.leafGain.gain.setTargetAtTime(0, now, 0.15);
+                    return;
+                }
+
+                // 風の強さ＋突風によるうねり
+                const effectiveWind = Math.min(1.3, windNorm + gust * 0.45);
+
+                // 風のカットオフ周波数（そよ風は低く穏やか、強風〜台風は高く轟く）
+                const targetWindFreq = 110 + Math.pow(effectiveWind, 1.45) * 520;
+                const targetWindVol = Math.pow(effectiveWind, 1.35) * 0.52;
+
+                this.windFilter.frequency.setTargetAtTime(targetWindFreq, now, 0.12);
+                this.windGain.gain.setTargetAtTime(targetWindVol, now, 0.12);
+
+                // 葉っぱの揺れ（flutter）と枝葉密度に連動するサワサワ音
+                const densityFactor = 0.45 + density * 0.55;
+                const rustle = Math.min(1.0, (Math.pow(windNorm, 1.15) * 0.55 + leafFlutterEnergy * 0.85) * densityFactor);
+                const targetLeafFreq = 2600 + effectiveWind * 1900 + leafFlutterEnergy * 800;
+                const targetLeafVol = rustle * 0.34;
+
+                this.leafBandpass.frequency.setTargetAtTime(targetLeafFreq, now, 0.08);
+                this.leafGain.gain.setTargetAtTime(targetLeafVol, now, 0.08);
+            }
+        }
+
+        const windAudio = new WindLeafAudioEngine();
+
+        soundBtn.addEventListener("click", () => {
+            const active = windAudio.toggle();
+            soundBtn.classList.toggle("active", active);
+            soundOnIcon.style.display = active ? "block" : "none";
+            soundOffIcon.style.display = active ? "none" : "block";
+        });
+
+        // --- WebGL 連続ガウスぼかしシェーダーセットアップ ---
+        const vsSource = `
+      attribute vec2 a_pos;
+      varying vec2 v_uv;
+      void main() {
+        v_uv = a_pos * 0.5 + 0.5;
+        gl_Position = vec4(a_pos, 0.0, 1.0);
+      }
+    `;
+
+        const fsBlurSource = `
+      precision mediump float;
+      uniform sampler2D u_tex;
+      uniform vec2 u_dir;
+      varying vec2 v_uv;
+
+      void main() {
+        vec4 sum = vec4(0.0);
+        sum += texture2D(u_tex, v_uv - u_dir * 1.000) * 0.018;
+        sum += texture2D(u_tex, v_uv - u_dir * 0.833) * 0.036;
+        sum += texture2D(u_tex, v_uv - u_dir * 0.667) * 0.062;
+        sum += texture2D(u_tex, v_uv - u_dir * 0.500) * 0.094;
+        sum += texture2D(u_tex, v_uv - u_dir * 0.333) * 0.125;
+        sum += texture2D(u_tex, v_uv - u_dir * 0.167) * 0.148;
+        sum += texture2D(u_tex, v_uv)                 * 0.156;
+        sum += texture2D(u_tex, v_uv + u_dir * 0.167) * 0.148;
+        sum += texture2D(u_tex, v_uv + u_dir * 0.333) * 0.125;
+        sum += texture2D(u_tex, v_uv + u_dir * 0.500) * 0.094;
+        sum += texture2D(u_tex, v_uv + u_dir * 0.667) * 0.062;
+        sum += texture2D(u_tex, v_uv + u_dir * 0.833) * 0.036;
+        sum += texture2D(u_tex, v_uv + u_dir * 1.000) * 0.018;
+        gl_FragColor = sum / 1.122;
+      }
+    `;
+
+        const fsBokehSource = `
+      precision mediump float;
+      uniform vec2 u_res;
+      uniform float u_time;
+      uniform float u_wind;
+      uniform float u_scale;
+      uniform float u_blur;
+      varying vec2 v_uv;
+
+      void main() {
+        vec2 px = v_uv * u_res;
+        float glow = 0.0;
+
+        vec2 centers[5];
+        centers[0] = vec2(0.74, 0.35);
+        centers[1] = vec2(0.82, 0.28);
+        centers[2] = vec2(0.68, 0.22);
+        centers[3] = vec2(0.46, 0.58);
+        centers[4] = vec2(0.56, 0.50);
+
+        float radii[5];
+        radii[0] = 36.0;
+        radii[1] = 28.0;
+        radii[2] = 30.0;
+        radii[3] = 52.0;
+        radii[4] = 44.0;
+
+        for (int i = 0; i < 5; i++) {
+          float fi = float(i);
+          vec2 offset = vec2(
+            sin(u_time + fi * 1.9) * (6.0 + u_wind * 22.0),
+            cos(u_time * 0.85 + fi * 2.3) * (5.0 + u_wind * 18.0)
+          ) * u_scale;
+
+          vec2 c = centers[i] * u_res + offset;
+          float r = (radii[i] + u_blur * 4.0) * u_scale;
+          float d = length(px - c);
+          float spot = smoothstep(r, 0.0, d);
+          glow += spot * spot * 0.26;
+        }
+
+        vec3 col = vec3(1.0, 0.99, 0.94) * glow;
+        gl_FragColor = vec4(col, glow);
+      }
+    `;
+
+        function compileShader(type, src) {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            return s;
+        }
+
+        function createProgram(vs, fs) {
+            const p = gl.createProgram();
+            gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+            gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+            gl.linkProgram(p);
+            return p;
+        }
+
+        const blurProg = createProgram(vsSource, fsBlurSource);
+        const bokehProg = createProgram(vsSource, fsBokehSource);
+
+        const quadBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+        function createTexture() {
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            return tex;
+        }
+
+        const layerTextures = [createTexture(), createTexture(), createTexture()];
+        const pingTex = createTexture();
+        const pingFbo = gl.createFramebuffer();
+
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+
+        class PinkNoise1D {
+            constructor(octaves = 5, speed = 0.014) {
+                this.octaves = octaves;
+                this.speed = speed;
+                this.values = Array.from({ length: octaves }, () => Math.random() * 2 - 1);
+                this.targets = Array.from({ length: octaves }, () => Math.random() * 2 - 1);
+                this.phases = Array.from({ length: octaves }, () => Math.random());
+            }
+
+            step(dtScale = 1) {
+                let sum = 0;
+                let amp = 1;
+                let maxAmp = 0;
+
+                for (let i = 0; i < this.octaves; i++) {
+                    const freq = Math.pow(0.56, i);
+                    this.phases[i] += this.speed * freq * dtScale;
+                    if (this.phases[i] >= 1) {
+                        this.phases[i] -= 1;
+                        this.values[i] = this.targets[i];
+                        this.targets[i] = Math.random() * 2 - 1;
+                    }
+                    const t = this.phases[i];
+                    const smooth = t * t * (3 - 2 * t);
+                    const current = this.values[i] + (this.targets[i] - this.values[i]) * smooth;
+                    sum += current * amp;
+                    maxAmp += amp;
+                    amp *= 0.72;
+                }
+                return sum / maxAmp;
+            }
+        }
+
+        const branches = [
+            {
+                startX: -0.02,
+                startY: 0.16,
+                endXMinMargin: 0.72,
+                endYMinMargin: 0.58,
+                endXMaxMargin: 0.25,
+                endYMaxMargin: 0.30,
+                curve: 0.02,
+                baseWidth: 7.5,
+                layer: 0,
+                noiseMain: new PinkNoise1D(5, 0.013),
+                noiseSub: new PinkNoise1D(4, 0.024),
+                subBranches: [
+                    { t: 0.34, angleOffset: 0.62, lengthRatio: 0.44, baseWidth: 4.5, layer: 0 },
+                    { t: 0.64, angleOffset: 0.64, lengthRatio: 0.40, baseWidth: 4.0, layer: 1 },
+                    { t: 0.48, angleOffset: -0.54, lengthRatio: 0.32, baseWidth: 3.6, layer: 1, minDensity: 0.65 }
+                ],
+                leaves: [
+                    { branchIdx: -1, t: 0.14, side: 1, angle: 0.68, stem: 22, size: 78, layer: 0, minDensity: 0.10 },
+                    { branchIdx: -1, t: 0.22, side: 1, angle: 0.85, stem: 18, size: 74, layer: 2, minDensity: 0.15 },
+                    { branchIdx: 0, t: 0.32, side: 1, angle: 0.55, stem: 16, size: 80, layer: 0, minDensity: 0.12 },
+                    { branchIdx: 0, t: 0.68, side: -1, angle: -0.65, stem: 16, size: 84, layer: 0, minDensity: 0.22 },
+                    { branchIdx: -1, t: 0.38, side: -1, angle: -0.58, stem: 26, size: 76, layer: 2, minDensity: 0.28 },
+                    { branchIdx: 0, t: 0.92, side: 1, angle: 0.32, stem: 14, size: 76, layer: 1, minDensity: 0.34 },
+                    { branchIdx: 0, t: 0.85, side: -1, angle: -0.78, stem: 20, size: 72, layer: 2, minDensity: 0.40 },
+                    { branchIdx: -1, t: 0.52, side: 1, angle: 0.62, stem: 20, size: 78, layer: 0, minDensity: 0.46 },
+                    { branchIdx: -1, t: 0.62, side: -1, angle: -0.52, stem: 18, size: 74, layer: 1, minDensity: 0.52 },
+                    { branchIdx: 1, t: 0.35, side: -1, angle: -0.55, stem: 16, size: 76, layer: 0, minDensity: 0.58 },
+                    { branchIdx: 1, t: 0.58, side: 1, angle: 0.58, stem: 18, size: 82, layer: 0, minDensity: 0.63 },
+                    { branchIdx: 1, t: 0.88, side: -1, angle: -0.45, stem: 16, size: 76, layer: 1, minDensity: 0.68 },
+                    { branchIdx: -1, t: 0.78, side: 1, angle: 0.52, stem: 18, size: 80, layer: 0, minDensity: 0.73 },
+                    { branchIdx: 2, t: 0.45, side: 1, angle: 0.50, stem: 16, size: 76, layer: 1, minDensity: 0.78 },
+                    { branchIdx: 2, t: 0.85, side: -1, angle: -0.42, stem: 16, size: 80, layer: 0, minDensity: 0.81 },
+                    { branchIdx: -1, t: 0.86, side: -1, angle: -0.58, stem: 18, size: 78, layer: 1, minDensity: 0.84 },
+                    { branchIdx: 0, t: 0.50, side: -1, angle: -0.52, stem: 20, size: 76, layer: 2, minDensity: 0.87 },
+                    { branchIdx: 1, t: 0.74, side: 1, angle: 0.64, stem: 18, size: 80, layer: 1, minDensity: 0.90 },
+                    { branchIdx: -1, t: 0.94, side: 1, angle: 0.46, stem: 16, size: 82, layer: 0, minDensity: 0.93 },
+                    { branchIdx: -1, t: 1.00, side: -1, angle: -0.25, stem: 14, size: 78, layer: 1, minDensity: 0.96 },
+                    { branchIdx: 1, t: 0.98, side: 1, angle: 0.35, stem: 16, size: 76, layer: 2, minDensity: 0.98 }
+                ]
+            },
+            {
+                startX: -0.02,
+                startY: 0.72,
+                endXMinMargin: 0.60,
+                endYMinMargin: 0.74,
+                endXMaxMargin: 0.22,
+                endYMaxMargin: 0.78,
+                curve: -0.015,
+                baseWidth: 6.5,
+                layer: 1,
+                noiseMain: new PinkNoise1D(5, 0.014),
+                noiseSub: new PinkNoise1D(4, 0.026),
+                subBranches: [
+                    { t: 0.62, angleOffset: 0.48, lengthRatio: 0.38, baseWidth: 3.8, layer: 1 },
+                    { t: 0.44, angleOffset: -0.46, lengthRatio: 0.34, baseWidth: 3.5, layer: 1, minDensity: 0.72 }
+                ],
+                leaves: [
+                    { branchIdx: -1, t: 0.32, side: -1, angle: -0.55, stem: 24, size: 76, layer: 2, minDensity: 0.18 },
+                    { branchIdx: -1, t: 0.55, side: -1, angle: -0.62, stem: 22, size: 82, layer: 1, minDensity: 0.34 },
+                    { branchIdx: -1, t: 0.64, side: 1, angle: 0.68, stem: 24, size: 78, layer: 2, minDensity: 0.45 },
+                    { branchIdx: -1, t: 0.78, side: -1, angle: -0.48, stem: 18, size: 84, layer: 0, minDensity: 0.56 },
+                    { branchIdx: 0, t: 0.52, side: 1, angle: 0.55, stem: 18, size: 76, layer: 1, minDensity: 0.66 },
+                    { branchIdx: 0, t: 0.88, side: -1, angle: -0.45, stem: 16, size: 80, layer: 0, minDensity: 0.74 },
+                    { branchIdx: 1, t: 0.55, side: -1, angle: -0.52, stem: 16, size: 76, layer: 1, minDensity: 0.80 },
+                    { branchIdx: 1, t: 0.90, side: 1, angle: 0.42, stem: 16, size: 80, layer: 1, minDensity: 0.85 },
+                    { branchIdx: -1, t: 0.88, side: 1, angle: 0.54, stem: 18, size: 78, layer: 1, minDensity: 0.89 },
+                    { branchIdx: -1, t: 0.94, side: -1, angle: -0.42, stem: 16, size: 82, layer: 0, minDensity: 0.93 },
+                    { branchIdx: -1, t: 1.00, side: 1, angle: 0.28, stem: 16, size: 76, layer: 2, minDensity: 0.97 }
+                ]
+            },
+            {
+                startX: 1.02,
+                startY: 0.42,
+                endXMinMargin: 0.48,
+                endYMinMargin: 0.05,
+                endXMaxMargin: 0.82,
+                endYMaxMargin: 0.34,
+                curve: -0.02,
+                baseWidth: 7.0,
+                layer: 1,
+                noiseMain: new PinkNoise1D(5, 0.012),
+                noiseSub: new PinkNoise1D(4, 0.022),
+                subBranches: [
+                    { t: 0.36, angleOffset: -0.62, lengthRatio: 0.40, baseWidth: 4.2, layer: 1 },
+                    { t: 0.62, angleOffset: 0.54, lengthRatio: 0.35, baseWidth: 3.6, layer: 1, minDensity: 0.70 }
+                ],
+                leaves: [
+                    { branchIdx: -1, t: 0.18, side: -1, angle: -0.58, stem: 20, size: 78, layer: 0, minDensity: 0.10 },
+                    { branchIdx: -1, t: 0.28, side: 1, angle: 0.85, stem: 48, size: 74, layer: 1, minDensity: 0.14 },
+                    { branchIdx: -1, t: 0.32, side: -1, angle: -0.75, stem: 26, size: 76, layer: 2, minDensity: 0.24 },
+                    { branchIdx: 0, t: 0.55, side: -1, angle: -0.55, stem: 18, size: 80, layer: 1, minDensity: 0.36 },
+                    { branchIdx: 0, t: 0.88, side: 1, angle: 0.48, stem: 16, size: 78, layer: 0, minDensity: 0.46 },
+                    { branchIdx: -1, t: 0.52, side: 1, angle: 0.56, stem: 22, size: 82, layer: 1, minDensity: 0.56 },
+                    { branchIdx: -1, t: 0.66, side: -1, angle: -0.52, stem: 20, size: 78, layer: 2, minDensity: 0.66 },
+                    { branchIdx: -1, t: 0.80, side: 1, angle: 0.50, stem: 18, size: 84, layer: 0, minDensity: 0.75 },
+                    { branchIdx: 1, t: 0.52, side: 1, angle: 0.52, stem: 16, size: 78, layer: 1, minDensity: 0.81 },
+                    { branchIdx: 1, t: 0.88, side: -1, angle: -0.44, stem: 16, size: 80, layer: 1, minDensity: 0.86 },
+                    { branchIdx: -1, t: 0.88, side: -1, angle: -0.48, stem: 18, size: 80, layer: 1, minDensity: 0.90 },
+                    { branchIdx: -1, t: 0.95, side: 1, angle: 0.40, stem: 16, size: 82, layer: 0, minDensity: 0.94 },
+                    { branchIdx: -1, t: 1.00, side: -1, angle: -0.28, stem: 15, size: 76, layer: 2, minDensity: 0.98 }
+                ]
+            }
+        ];
+
+        branches.forEach((b, bIdx) => {
+            b.leaves.forEach((leaf, lIdx) => {
+                leaf.noise = new PinkNoise1D(4, 0.02 + ((bIdx + lIdx) % 5) * 0.004);
+            });
+        });
+
+        let width = 0;
+        let height = 0;
+        let texW = 0;
+        let texH = 0;
+
+        function resize() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const rect = stageFixed.getBoundingClientRect();
+            width = rect.width || window.innerWidth;
+            height = rect.height || window.innerHeight;
+
+            texW = Math.max(64, Math.round(width * dpr));
+            texH = Math.max(64, Math.round(height * dpr));
+
+            glCanvas.width = texW;
+            glCanvas.height = texH;
+            gl.viewport(0, 0, texW, texH);
+
+            offCanvases.forEach((oc, idx) => {
+                oc.width = texW;
+                oc.height = texH;
+                offCtxs[idx].setTransform(texW / width, 0, 0, texH / height, 0, 0);
+            });
+
+            gl.bindTexture(gl.TEXTURE_2D, pingTex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, texW, texH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, pingFbo);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pingTex, 0);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+
+        window.addEventListener("resize", resize);
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener("resize", resize);
+        }
+        resize();
+
+        function updateWindLabel(val) {
+            if (val === 0) return "無風";
+            if (val <= 25) return "そよ風";
+            if (val <= 50) return "心地よい風";
+            if (val <= 75) return "強風";
+            return "台風";
+        }
+
+        function updateLabels() {
+            marginVal.textContent = `${marginSlider.value}%`;
+            densityVal.textContent = `${densitySlider.value}%`;
+            blurVal.textContent = `${Number(blurSlider.value).toFixed(1)}px`;
+            windVal.textContent = updateWindLabel(Number(windSlider.value));
+        }
+
+        [marginSlider, densitySlider, blurSlider, windSlider].forEach(el => {
+            el.addEventListener("input", updateLabels);
+        });
+        updateLabels();
+
+        function drawLeafShape(ctx, length, squash = 1) {
+            const w = length * 0.46 * squash;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(
+                length * 0.28, -w * 0.98,
+                length * 0.68, -w * 0.74,
+                length, 0
+            );
+            ctx.bezierCurveTo(
+                length * 0.68, w * 0.74,
+                length * 0.28, w * 0.98,
+                0, 0
+            );
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawTaperedBranch(ctx, x0, y0, cx, cy, x1, y1, startW, endW) {
+            const steps = 16;
+            for (let i = 0; i < steps; i++) {
+                const t0 = i / steps;
+                const t1 = (i + 1) / steps;
+                const p0 = getQuadBezierPoint(x0, y0, cx, cy, x1, y1, t0);
+                const p1 = getQuadBezierPoint(x0, y0, cx, cy, x1, y1, t1);
+                ctx.lineWidth = startW + (endW - startW) * t0;
+                ctx.beginPath();
+                ctx.moveTo(p0.x, p0.y);
+                ctx.lineTo(p1.x, p1.y);
+                ctx.stroke();
+            }
+        }
+
+        function renderLayerWithGaussianBlur(tex, radiusPx) {
+            gl.useProgram(blurProg);
+            const posLoc = gl.getAttribLocation(blurProg, "a_pos");
+            gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+            gl.enableVertexAttribArray(posLoc);
+            gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+            const dirLoc = gl.getUniformLocation(blurProg, "u_dir");
+            const texLoc = gl.getUniformLocation(blurProg, "u_tex");
+            gl.uniform1i(texLoc, 0);
+
+            gl.bindFramebuffer(gl.FRAMEBUFFER, pingFbo);
+            gl.viewport(0, 0, texW, texH);
+            gl.disable(gl.BLEND);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.uniform2f(dirLoc, radiusPx / width, 0.0);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.viewport(0, 0, texW, texH);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+            gl.bindTexture(gl.TEXTURE_2D, pingTex);
+            gl.uniform2f(dirLoc, 0.0, radiusPx / height);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+
+        let lastTime = performance.now();
+        let stormPhase = 0;
+        let bokehTime = 0;
+
+        function render(now) {
+            const rawDt = Math.min((now - lastTime) / 16.67, 3);
+            lastTime = now;
+            const dt = isPaused ? 0 : rawDt;
+
+            const margin = Number(marginSlider.value) / 100;
+            const density = Number(densitySlider.value) / 100;
+            const baseBlur = Number(blurSlider.value); // 0.0 〜 2.0
+            const windNorm = Number(windSlider.value) / 100;
+
+            const diag = Math.hypot(width, height);
+            const scaleFactor = Math.max(0.55, diag / 1560);
+            const blurScale = Math.max(0.75, scaleFactor);
+
+            offCtxs.forEach((octx) => {
+                octx.clearRect(0, 0, width, height);
+            });
+
+            const speedMult = 0.18 + Math.pow(windNorm, 1.65) * 5.0;
+            stormPhase += 0.018 * dt * (0.25 + windNorm * 2.4);
+            const gust = windNorm > 0.5
+                ? (Math.sin(stormPhase) * 0.5 + 0.5) * Math.pow((windNorm - 0.5) / 0.5, 1.3)
+                : 0;
+
+            const aspect = width / Math.max(1, height);
+            const isUltraWideLandscape = aspect > 1.85;
+
+            const blurFade = (baseBlur / 2.0) * 0.06;
+            const layerAlphas = [
+                Math.max(0.28, 0.45 - blurFade),
+                Math.max(0.22, 0.35 - blurFade),
+                Math.max(0.16, 0.27 - blurFade)
+            ];
+
+            let totalFlutter = 0;
+            let visibleLeafCount = 0;
+
+            branches.forEach((b) => {
+                const nMain = b.noiseMain.step(dt * speedMult);
+                const nSub = b.noiseSub.step(dt * speedMult * 1.3);
+
+                const swingAmp = Math.pow(windNorm, 1.45) * 0.44 + gust * 0.22;
+                const swing = (nMain * 0.75 + nSub * 0.25) * swingAmp;
+                const windBias = Math.pow(windNorm, 2.0) * 0.22 * (0.65 + 0.35 * Math.sin(stormPhase * 0.7));
+
+                const sx = b.startX * width;
+                const sy = b.startY * height;
+
+                let rawEndX = b.endXMinMargin + (b.endXMaxMargin - b.endXMinMargin) * margin;
+                let rawEndY = b.endYMinMargin + (b.endYMaxMargin - b.endYMinMargin) * margin;
+
+                if (isUltraWideLandscape) {
+                    const wideAdjust = Math.min(1.12, 1 + (aspect - 1.78) * 0.18);
+                    rawEndX = 0.5 + (rawEndX - 0.5) * wideAdjust;
+                }
+
+                const targetEx = rawEndX * width;
+                const targetEy = rawEndY * height;
+
+                const dx = targetEx - sx;
+                const dy = targetEy - sy;
+                const len = Math.hypot(dx, dy);
+                const baseAng = Math.atan2(dy, dx) + swing + windBias;
+
+                const bend = b.curve + swing * 0.8 + windBias * 0.5;
+                const midAng = baseAng + bend * 0.45;
+                const endAng = baseAng + bend;
+
+                const cpX = sx + Math.cos(midAng) * (len * 0.5);
+                const cpY = sy + Math.sin(midAng) * (len * 0.5);
+                const ex = sx + Math.cos(endAng) * len;
+                const ey = sy + Math.sin(endAng) * len;
+
+                const mainCtx = offCtxs[b.layer];
+                const mainAlpha = layerAlphas[b.layer] * 0.88;
+                mainCtx.strokeStyle = `rgba(62, 54, 46, ${mainAlpha.toFixed(3)})`;
+                mainCtx.lineCap = "round";
+                drawTaperedBranch(mainCtx, sx, sy, cpX, cpY, ex, ey, b.baseWidth * scaleFactor, 2.2 * scaleFactor);
+
+                const computedSubBranches = b.subBranches.map((sb) => {
+                    if (sb.minDensity && density < sb.minDensity) {
+                        return null;
+                    }
+                    const origin = getQuadBezierPoint(sx, sy, cpX, cpY, ex, ey, sb.t);
+                    const parentTan = getQuadBezierAngle(sx, sy, cpX, cpY, ex, ey, sb.t);
+                    const subLen = len * sb.lengthRatio;
+                    const subAng = parentTan + sb.angleOffset + swing * 0.35;
+                    const subCpX = origin.x + Math.cos(subAng + 0.03) * (subLen * 0.5);
+                    const subCpY = origin.y + Math.sin(subAng + 0.03) * (subLen * 0.5);
+                    const subEx = origin.x + Math.cos(subAng) * subLen;
+                    const subEy = origin.y + Math.sin(subAng) * subLen;
+
+                    const sbCtx = offCtxs[sb.layer];
+                    const sbAlpha = layerAlphas[sb.layer] * 0.88;
+                    sbCtx.strokeStyle = `rgba(62, 54, 46, ${sbAlpha.toFixed(3)})`;
+                    sbCtx.lineCap = "round";
+                    drawTaperedBranch(sbCtx, origin.x, origin.y, subCpX, subCpY, subEx, subEy, sb.baseWidth * scaleFactor, 1.8 * scaleFactor);
+
+                    return { sx: origin.x, sy: origin.y, cpX: subCpX, cpY: subCpY, ex: subEx, ey: subEy };
+                });
+
+                b.leaves.forEach((leaf) => {
+                    if (density < leaf.minDensity) return;
+
+                    let curveRef = { sx, sy, cpX, cpY, ex, ey };
+                    if (leaf.branchIdx >= 0) {
+                        if (!computedSubBranches[leaf.branchIdx]) return;
+                        curveRef = computedSubBranches[leaf.branchIdx];
+                    }
+
+                    const fade = Math.min(1, (density - leaf.minDensity) / 0.06 + 0.4);
+
+                    const pos = getQuadBezierPoint(curveRef.sx, curveRef.sy, curveRef.cpX, curveRef.cpY, curveRef.ex, curveRef.ey, leaf.t);
+                    const tan = getQuadBezierAngle(curveRef.sx, curveRef.sy, curveRef.cpX, curveRef.cpY, curveRef.ex, curveRef.ey, leaf.t);
+
+                    const lNoise = leaf.noise.step(dt * speedMult * 1.4);
+                    const leafSwingAmp = Math.pow(windNorm, 1.3) * 0.9 + gust * 0.5;
+                    const flutter = lNoise * leafSwingAmp;
+                    const windAlign = Math.pow(windNorm, 1.8) * 0.38 * (0.6 + 0.4 * Math.abs(lNoise));
+
+                    totalFlutter += Math.abs(flutter);
+                    visibleLeafCount++;
+
+                    const stemLen = leaf.stem * scaleFactor;
+                    const stemAng = tan + leaf.angle * 0.72 + flutter * 0.5 + windAlign;
+                    const leafX = pos.x + Math.cos(stemAng) * stemLen;
+                    const leafY = pos.y + Math.sin(stemAng) * stemLen;
+
+                    const lCtx = offCtxs[leaf.layer];
+                    const leafAlpha = layerAlphas[leaf.layer] * fade;
+
+                    lCtx.save();
+                    lCtx.strokeStyle = `rgba(60, 52, 44, ${(leafAlpha * 0.85).toFixed(3)})`;
+                    lCtx.fillStyle = `rgba(60, 52, 44, ${leafAlpha.toFixed(3)})`;
+                    lCtx.lineCap = "round";
+
+                    lCtx.lineWidth = 2.0 * scaleFactor;
+                    lCtx.beginPath();
+                    lCtx.moveTo(pos.x, pos.y);
+                    lCtx.lineTo(leafX, leafY);
+                    lCtx.stroke();
+
+                    const leafAng = tan + leaf.angle + flutter + windAlign;
+                    const squash = 1 - Math.min(0.45, Math.abs(lNoise) * Math.pow(windNorm, 1.6) * 0.45);
+
+                    lCtx.translate(leafX, leafY);
+                    lCtx.rotate(leafAng);
+                    drawLeafShape(lCtx, leaf.size * scaleFactor, squash);
+                    lCtx.restore();
+                });
+            });
+
+            // 葉っぱの揺れエネルギーを環境音エンジンへ伝達
+            const avgFlutter = visibleLeafCount > 0 ? totalFlutter / visibleLeafCount : 0;
+            windAudio.update(windNorm, gust, avgFlutter, density);
+
+            // 3層のキャンバスをWebGLテクスチャへ転送
+            for (let i = 0; i < 3; i++) {
+                gl.bindTexture(gl.TEXTURE_2D, layerTextures[i]);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, offCanvases[i]);
+            }
+
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.viewport(0, 0, texW, texH);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+
+            // 0px 〜 2.0px のスライダー値に応じた近景・中景・遠景のボケ半径（px）
+            const layerRadii = [
+                baseBlur * blurScale,                  // 手前 (layer 0: 0px 〜 2.0px)
+                (baseBlur * 1.4 + 0.6) * blurScale,    // 中間 (layer 1: 0.6px 〜 3.4px)
+                (baseBlur * 1.8 + 1.4) * blurScale     // 奥   (layer 2: 1.4px 〜 5.0px)
+            ];
+
+            renderLayerWithGaussianBlur(layerTextures[2], layerRadii[2]);
+            renderLayerWithGaussianBlur(layerTextures[1], layerRadii[1]);
+            renderLayerWithGaussianBlur(layerTextures[0], layerRadii[0]);
+
+            // 木漏れ日の玉ボケ光
+            if (!isPaused) {
+                bokehTime += 0.008 * (1 + windNorm * 2.5);
+            }
+            gl.useProgram(bokehProg);
+            const bPosLoc = gl.getAttribLocation(bokehProg, "a_pos");
+            gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+            gl.enableVertexAttribArray(bPosLoc);
+            gl.vertexAttribPointer(bPosLoc, 2, gl.FLOAT, false, 0, 0);
+
+            gl.uniform2f(gl.getUniformLocation(bokehProg, "u_res"), width, height);
+            gl.uniform1f(gl.getUniformLocation(bokehProg, "u_time"), bokehTime);
+            gl.uniform1f(gl.getUniformLocation(bokehProg, "u_wind"), windNorm);
+            gl.uniform1f(gl.getUniformLocation(bokehProg, "u_scale"), scaleFactor);
+            gl.uniform1f(gl.getUniformLocation(bokehProg, "u_blur"), baseBlur);
+
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+            requestAnimationFrame(render);
+        }
+
+        function getQuadBezierPoint(x0, y0, cx, cy, x1, y1, t) {
+            const inv = 1 - t;
+            return {
+                x: inv * inv * x0 + 2 * inv * t * cx + t * t * x1,
+                y: inv * inv * y0 + 2 * inv * t * cy + t * t * y1
+            };
+        }
+
+        function getQuadBezierAngle(x0, y0, cx, cy, x1, y1, t) {
+            const dx = 2 * (1 - t) * (cx - x0) + 2 * t * (x1 - cx);
+            const dy = 2 * (1 - t) * (cy - y0) + 2 * t * (y1 - cy);
+            return Math.atan2(dy, dx);
+        }
+
+        requestAnimationFrame(render);
+    </script>
+</body>
+
+</html>
